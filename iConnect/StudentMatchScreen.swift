@@ -229,7 +229,7 @@ struct StudentMatchScreen: View {
             CustomTabBar()
         }
         .onAppear {
-            appData.hasConnected = true
+            appData.addConnection(.studentConnect)
         }
         .sheet(item: $activeComposer) { composer in
             switch composer {

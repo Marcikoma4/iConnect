@@ -230,7 +230,7 @@ struct PenPalMatchScreen: View {
             CustomTabBar()
         }
         .onAppear {
-            appData.hasConnected = true
+            appData.addConnection(.penPal)
         }
         .sheet(item: $activeComposer) { composer in
             switch composer {

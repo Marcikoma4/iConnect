@@ -167,8 +167,31 @@ class AppData {
     
     static let accommodations: [String] = accommodationSections.flatMap(\.items)
     
-    enum ConnectionType: String, Hashable, Codable {
+    enum ConnectionType: String, Hashable, Codable, CaseIterable, Identifiable {
         case studentConnect, homeLink, penPal
+        var id: Self { self }
+        
+        var displayName: String {
+            switch self {
+            case .studentConnect: "Student connect"
+            case .homeLink: "Home link"
+            case .penPal: "Pen & pal"
+            }
+        }
+        
+        var symbol: String {
+            switch self {
+            case .studentConnect: "person.2"
+            case .homeLink: "house"
+            case .penPal: "envelope"
+            }
+        }
+    }
+    
+    struct MeetupDetails: Codable, Equatable {
+        var days: [String] = []
+        var time: String?
+        var location: String?
     }
     
     enum Progress: Hashable {
@@ -209,6 +232,12 @@ class AppData {
     var selectedConnectionType: ConnectionType? {
         didSet { save() }
     }
+    var activeConnections: [ConnectionType] = [] {
+        didSet { save() }
+    }
+    var meetupsByConnection: [ConnectionType: MeetupDetails] = [:] {
+        didSet { save() }
+    }
     var meetupDays: [String] = [] {
         didSet { save() }
     }
@@ -217,6 +246,50 @@ class AppData {
     }
     var meetupLocation: String? {
         didSet { save() }
+    }
+    
+    var availableConnectionTypes: [ConnectionType] {
+        ConnectionType.allCases.filter { !activeConnections.contains($0) }
+    }
+    
+    var canAddMoreConnections: Bool {
+        !availableConnectionTypes.isEmpty
+    }
+    
+    func addConnection(_ type: ConnectionType) {
+        isUpdating = true
+        if !activeConnections.contains(type) {
+            activeConnections.append(type)
+        }
+        selectedConnectionType = type
+        hasConnected = true
+        isUpdating = false
+        save()
+    }
+    
+    func removeConnection(_ type: ConnectionType) {
+        isUpdating = true
+        activeConnections.removeAll { $0 == type }
+        meetupsByConnection.removeValue(forKey: type)
+        if activeConnections.isEmpty {
+            selectedConnectionType = nil
+            hasConnected = false
+        } else {
+            if selectedConnectionType == type || selectedConnectionType == nil {
+                selectedConnectionType = activeConnections.first
+            }
+            hasConnected = true
+        }
+        isUpdating = false
+        save()
+    }
+    
+    func meetupDetails(for type: ConnectionType) -> MeetupDetails {
+        meetupsByConnection[type] ?? MeetupDetails()
+    }
+    
+    func setMeetupDetails(_ details: MeetupDetails, for type: ConnectionType) {
+        meetupsByConnection[type] = details
     }
     
     var currentMonth: Int {
@@ -239,6 +312,8 @@ class AppData {
         var courseYear: CourseYear?
         var language: String?
         var selectedConnectionType: ConnectionType?
+        var activeConnections: [ConnectionType]?
+        var meetupsByConnection: [String: MeetupDetails]?
         var meetupDays: [String]?
         var meetupTime: String?
         var meetupLocation: String?
@@ -274,6 +349,40 @@ class AppData {
             language = "English"
         }
         selectedConnectionType = saved.selectedConnectionType
+        
+        if let savedConnections = saved.activeConnections {
+            var deduplicated: [ConnectionType] = []
+            for type in savedConnections where !deduplicated.contains(type) {
+                deduplicated.append(type)
+            }
+            activeConnections = deduplicated
+        } else if saved.hasConnected {
+            activeConnections = [saved.selectedConnectionType ?? .studentConnect]
+        } else {
+            activeConnections = []
+        }
+        
+        if let savedMeetups = saved.meetupsByConnection {
+            var decoded: [ConnectionType: MeetupDetails] = [:]
+            for (rawKey, details) in savedMeetups {
+                if let type = ConnectionType(rawValue: rawKey) {
+                    decoded[type] = details
+                }
+            }
+            meetupsByConnection = decoded
+        } else if let migratedType = activeConnections.first,
+                  (saved.meetupDays?.isEmpty == false || saved.meetupTime != nil || saved.meetupLocation != nil) {
+            meetupsByConnection = [
+                migratedType: MeetupDetails(
+                    days: saved.meetupDays ?? [],
+                    time: saved.meetupTime,
+                    location: saved.meetupLocation
+                )
+            ]
+        } else {
+            meetupsByConnection = [:]
+        }
+        
         meetupDays = saved.meetupDays ?? []
         meetupTime = saved.meetupTime
         meetupLocation = saved.meetupLocation
@@ -281,6 +390,9 @@ class AppData {
     
     private func save() {
         guard !isUpdating else { return }
+        let encodedMeetups = Dictionary(
+            uniqueKeysWithValues: meetupsByConnection.map { ($0.key.rawValue, $0.value) }
+        )
         let snapshot = PersistedData(
             hasCreatedProfile: hasCreatedProfile,
             hasConnected: hasConnected,
@@ -293,6 +405,8 @@ class AppData {
             courseYear: courseYear,
             language: language,
             selectedConnectionType: selectedConnectionType,
+            activeConnections: activeConnections,
+            meetupsByConnection: encodedMeetups,
             meetupDays: meetupDays,
             meetupTime: meetupTime,
             meetupLocation: meetupLocation
@@ -315,6 +429,8 @@ class AppData {
         courseYear = nil
         language = "English"
         selectedConnectionType = nil
+        activeConnections = []
+        meetupsByConnection = [:]
         meetupDays = []
         meetupTime = nil
         meetupLocation = nil

@@ -21,6 +21,7 @@ struct iConnectOverview: View {
     @State private var showingTimePicker = false
     @State private var pickerDate: Date = Self.defaultPickerDate()
     @State private var showSavedConfirmation = false
+    @State private var showResetAlert = false
     
     private let brandRed = Color(red: 0.65, green: 0.09, blue: 0.19)
     private let borderColor = Color(white: 0.85)
@@ -30,11 +31,7 @@ struct iConnectOverview: View {
     private let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     
     private var connectionTitle: String {
-        switch connectionType {
-        case .studentConnect: "Student connect"
-        case .homeLink: "Home link"
-        case .penPal: "Pen & pal"
-        }
+        connectionType.displayName
     }
     
     private var connectionSubtitle: String {
@@ -46,10 +43,18 @@ struct iConnectOverview: View {
     }
     
     private var connectionSymbol: String {
-        switch connectionType {
-        case .studentConnect: "person.2"
-        case .homeLink: "house"
-        case .penPal: "envelope"
+        connectionType.symbol
+    }
+    
+    private var availableConnectionsSubtitle: String {
+        let names = appData.availableConnectionTypes.map(\.displayName)
+        switch names.count {
+        case 1:
+            return "Try \(names[0])"
+        case 2:
+            return "Try \(names[0]) or \(names[1])"
+        default:
+            return "Explore more ways to connect"
         }
     }
     
@@ -58,9 +63,10 @@ struct iConnectOverview: View {
     }
     
     private var hasUnsavedChanges: Bool {
-        let savedDays = Set(appData.meetupDays)
-        let savedTime = appData.meetupTime ?? ""
-        let savedLocation = appData.meetupLocation ?? ""
+        let saved = appData.meetupDetails(for: connectionType)
+        let savedDays = Set(saved.days)
+        let savedTime = saved.time ?? ""
+        let savedLocation = saved.location ?? ""
         let currentLocation = meetupLocation.trimmingCharacters(in: .whitespacesAndNewlines)
         
         return selectedDays != savedDays ||
@@ -90,11 +96,45 @@ struct iConnectOverview: View {
                         Text("Your iConnect")
                             .rockwellFont(12).bold()
                             .foregroundStyle(brandRed)
-                        
-                        Text("Connection overview")
-                            .rockwellFont(26).bold()
+                        HStack {
+                            Text("Connection overview")
+                                .rockwellFont(26).bold()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            Spacer(minLength: 8)
+                            Button("Leave") {
+                                tapped.toggle()
+                                showResetAlert = true
+                            }
+                            .foregroundStyle(.red)
+                            .buttonStyle(.glass)
+                            .controlSize(.large)
+                            .fixedSize()
+                            .padding(.trailing, 5)
+                            .sensoryFeedback(.success, trigger: tapped)
+                            .alert("Are you sure you want to leave this connection?", isPresented: $showResetAlert) {
+                                Button("Yes", role: .destructive) {
+                                    if appData.activeConnections.count > 1 {
+                                        leaveCurrentConnection()
+                                    } else {
+                                        resetApp()
+                                    }
+                                }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                if appData.activeConnections.count > 1 {
+                                    Text("You will leave \(connectionTitle). Your other connections and profile will be kept.")
+                                } else {
+                                    Text("This will reset your iConnect profile and connection.")
+                                }
+                            }
+                        }
                     }
                     .padding(.top, 14)
+                    
+                    if appData.activeConnections.count > 1 {
+                        connectionSwitcher
+                    }
                     
                     // Active connection summary card
                     Button {
@@ -157,6 +197,10 @@ struct iConnectOverview: View {
                     .buttonStyle(.custom(variant: .regular))
                     .frame(height: 150)
                     .sensoryFeedback(.success, trigger: tapped)
+                    
+                    if appData.canAddMoreConnections {
+                        addConnectionButton
+                    }
                     
                     if connectionType != .penPal {
                         meetupSection
@@ -221,7 +265,7 @@ struct iConnectOverview: View {
             CustomTabBar()
         }
         .onAppear {
-            appData.hasConnected = true
+            appData.addConnection(connectionType)
             loadMeetupDetails()
         }
         .sheet(isPresented: $showingTimePicker) {
@@ -233,6 +277,88 @@ struct iConnectOverview: View {
             .presentationDetents([.height(310)])
             .presentationDragIndicator(.visible)
         }
+    }
+    
+    // MARK: - Multiple Connections Controls
+    
+    private var connectionSwitcher: some View {
+        HStack(spacing: 0) {
+            ForEach(appData.activeConnections) { type in
+                let isSelected = connectionType == type
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        selectActiveConnection(type)
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: type.symbol)
+                            .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                        Text(type.displayName)
+                            .rockwellFont(12)
+                            .fontWeight(isSelected ? .bold : .regular)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .foregroundStyle(isSelected ? .white : Color(white: 0.35))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 6)
+                    .background {
+                        if isSelected {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(brandRed)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(brandRed.opacity(0.06))
+        )
+    }
+    
+    private var addConnectionButton: some View {
+        Button {
+            tapped.toggle()
+            progress = .connectionSelector
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(brandRed)
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Add another connection")
+                        .rockwellFont(15).bold()
+                        .foregroundStyle(.primary)
+                    Text(availableConnectionsSubtitle)
+                        .rockwellFont(12)
+                        .foregroundStyle(labelColor)
+                }
+                
+                Spacer(minLength: 8)
+                
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(brandRed)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(brandRed.opacity(0.05))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(brandRed.opacity(0.22), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.success, trigger: tapped)
     }
     
     // MARK: - Regular Meetup Section (Student Connect & HomeLink)
@@ -408,19 +534,33 @@ struct iConnectOverview: View {
     
     // MARK: - Persistence Helpers
     
+    private func selectActiveConnection(_ type: AppData.ConnectionType) {
+        guard type != connectionType else { return }
+        connectionType = type
+        appData.selectedConnectionType = type
+        showSavedConfirmation = false
+        loadMeetupDetails()
+    }
+    
     private func loadMeetupDetails() {
-        selectedDays = Set(appData.meetupDays)
-        meetupTime = appData.meetupTime ?? ""
-        meetupLocation = appData.meetupLocation ?? ""
+        let saved = appData.meetupDetails(for: connectionType)
+        selectedDays = Set(saved.days)
+        meetupTime = saved.time ?? ""
+        meetupLocation = saved.location ?? ""
         syncPickerDateFromTime()
     }
     
     private func saveMeetupDetails() {
         let trimmedLocation = meetupLocation.trimmingCharacters(in: .whitespacesAndNewlines)
         meetupLocation = trimmedLocation
-        appData.meetupDays = orderedSelectedDays
-        appData.meetupTime = meetupTime.isEmpty ? nil : meetupTime
-        appData.meetupLocation = trimmedLocation.isEmpty ? nil : trimmedLocation
+        appData.setMeetupDetails(
+            AppData.MeetupDetails(
+                days: orderedSelectedDays,
+                time: meetupTime.isEmpty ? nil : meetupTime,
+                location: trimmedLocation.isEmpty ? nil : trimmedLocation
+            ),
+            for: connectionType
+        )
         
         withAnimation(.easeInOut(duration: 0.2)) {
             showSavedConfirmation = true
@@ -441,6 +581,30 @@ struct iConnectOverview: View {
     private static func defaultPickerDate() -> Date {
         Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) ?? Date()
     }
+    
+    private func leaveCurrentConnection() {
+        appData.removeConnection(connectionType)
+        if let nextConnection = appData.selectedConnectionType ?? appData.activeConnections.first {
+            connectionType = nextConnection
+            showSavedConfirmation = false
+            loadMeetupDetails()
+        } else {
+            resetApp()
+        }
+    }
+    
+    private func resetApp() {
+        appData.resetProfile()
+        selectedDays = []
+        meetupTime = ""
+        meetupLocation = ""
+        pickerDate = Self.defaultPickerDate()
+        showingTimePicker = false
+        showSavedConfirmation = false
+        connectionType = .studentConnect
+        progress = .home
+    }
+    
 }
 
 private struct MeetupTimePickerSheet: View {

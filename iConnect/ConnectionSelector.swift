@@ -23,15 +23,41 @@ struct ConnectionSelector: View {
         var id: Self { self }
     }
     
+    private var isAddingAnotherConnection: Bool {
+        !appData.activeConnections.isEmpty
+    }
+    
     var body: some View {
         VStack(spacing: 0) {
-            MonthHeader()
+            HStack {
+                MonthHeader()
+                if isAddingAnotherConnection {
+                    Button {
+                        tapped.toggle()
+                        if let existing = appData.selectedConnectionType,
+                           appData.activeConnections.contains(existing) {
+                            connectionType = existing
+                        } else if let firstActive = appData.activeConnections.first {
+                            connectionType = firstActive
+                        }
+                        progress = .overview
+                    } label: {
+                        Text("Back")
+                    }
+                    .padding(.trailing, 25)
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
+                    .sensoryFeedback(.success, trigger: tapped)
+                }
+            }
             
             VStack(alignment: .leading, spacing: 6) {
-                Text("Choose your connection")
+                Text(isAddingAnotherConnection ? "Add a connection" : "Choose your connection")
                     .rockwellFont(26).bold()
                 
-                Text("Three ways to make Bristol feel like home.")
+                Text(isAddingAnotherConnection
+                     ? "Choose another way to make Bristol feel like home."
+                     : "Three ways to make Bristol feel like home.")
                     .rockwellFont(14)
                     .foregroundStyle(subtitleColor)
             }
@@ -42,31 +68,37 @@ struct ConnectionSelector: View {
             
             ScrollView {
                 VStack(spacing: 16) {
-                    connectionCard(
-                        title: "Student connect",
-                        description: "Meet a fellow student with similar interests and make a global connection",
-                        symbol: "person.2",
-                        info: .studentConnect
-                    ) {
-                        selectConnection(.studentConnect)
+                    if !appData.activeConnections.contains(.studentConnect) {
+                        connectionCard(
+                            title: "Student connect",
+                            description: "Meet a fellow student with similar interests and make a global connection",
+                            symbol: "person.2",
+                            info: .studentConnect
+                        ) {
+                            selectConnection(.studentConnect)
+                        }
                     }
                     
-                    connectionCard(
-                        title: "Home link",
-                        description: "Connect with students and staff of your nationality to make Bristol feel more like home",
-                        symbol: "house",
-                        info: .homeLink
-                    ) {
-                        selectConnection(.homeLink)
+                    if !appData.activeConnections.contains(.homeLink) {
+                        connectionCard(
+                            title: "Home link",
+                            description: "Connect with students and staff of your nationality to make Bristol feel more like home",
+                            symbol: "house",
+                            info: .homeLink
+                        ) {
+                            selectConnection(.homeLink)
+                        }
                     }
                     
-                    connectionCard(
-                        title: "Pen & pal",
-                        description: "Not up for meeting up in person? Find a pen pal from a different accommodation and learn a new language!",
-                        symbol: "envelope",
-                        info: .penPal
-                    ) {
-                        selectConnection(.penPal)
+                    if !appData.activeConnections.contains(.penPal) {
+                        connectionCard(
+                            title: "Pen & pal",
+                            description: "Not up for meeting up in person? Find a pen pal from a different accommodation and learn a new language!",
+                            symbol: "envelope",
+                            info: .penPal
+                        ) {
+                            selectConnection(.penPal)
+                        }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -160,8 +192,8 @@ struct ConnectionSelector: View {
     }
     
     private func selectConnection(_ type: AppData.ConnectionType) {
+        guard !appData.activeConnections.contains(type) else { return }
         connectionType = type
-        appData.selectedConnectionType = type
         tapped.toggle()
         progress = .searchScreen
     }

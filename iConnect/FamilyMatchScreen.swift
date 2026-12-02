@@ -202,7 +202,7 @@ struct FamilyMatchScreen: View {
             CustomTabBar()
         }
         .onAppear {
-            appData.hasConnected = true
+            appData.addConnection(.homeLink)
         }
         .sheet(isPresented: $showingEmailSheet) {
             SCEmailView(recipient: hostEmail, recipientFirstName: "Dr Doe", greeting: "Dear")

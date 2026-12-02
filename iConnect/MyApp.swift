@@ -34,7 +34,12 @@ import SwiftUI
                 }
             }
             .onAppear {
-                if let savedType = appData.selectedConnectionType {
+                if let savedType = appData.selectedConnectionType,
+                   appData.activeConnections.contains(savedType) {
+                    connectionType = savedType
+                } else if let firstActive = appData.activeConnections.first {
+                    connectionType = firstActive
+                } else if let savedType = appData.selectedConnectionType {
                     connectionType = savedType
                 }
             }
