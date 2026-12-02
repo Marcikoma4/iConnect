@@ -55,7 +55,19 @@ struct Profile: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            MonthHeader()
+            HStack{
+                MonthHeader()
+                
+                Button("Back"){
+                    tapped.toggle()
+                    progress = .home
+                }
+                .padding(.trailing, 25)
+                .buttonStyle(.glass)
+                .controlSize(.large)
+                .sensoryFeedback(.success, trigger: tapped)
+                
+            }
             
             Text("Your first step")
                 .rockwellFont(12)

@@ -18,7 +18,19 @@ struct iConnectHome: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            MonthHeader()
+            HStack{
+                MonthHeader()
+                
+                Button("Back"){
+                    tapped.toggle()
+                    progress = .none
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
+                .padding(.trailing, 25)
+                .sensoryFeedback(.success, trigger: tapped)
+                
+            }
             
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
