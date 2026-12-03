@@ -125,10 +125,6 @@ struct iConnectHome: View {
             Spacer(minLength: 0)
         }
         .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(brandRed.opacity(0.05))
-        )
     }
 }
 

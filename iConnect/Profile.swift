@@ -24,6 +24,7 @@ struct Profile: View {
     @State private var accommodation: String = ""
     @State private var interests: String = ""
     @State private var selectedStatus: AppData.StudentStatus = .international
+    @FocusState private var isAmountFocused: Bool
     
     private enum PickerSheet: Identifiable {
         case language, accommodation
@@ -96,24 +97,15 @@ struct Profile: View {
                     HStack(spacing: 12) {
                         fieldContainer(title: "First name", isRequired: true) {
                             TextField("Your first name", text: $firstname)
-                                .rockwellFont(14)
-                                .textContentType(.givenName)
-                                .textInputAutocapitalization(.words)
-                                .modifier(InputFieldModifier(
-                                    borderColor: fieldBorderColor(isInvalid: showValidationErrors && isFirstnameMissing),
-                                    lineWidth: showValidationErrors && isFirstnameMissing ? 1.5 : 1
-                                ))
+                                .focused($isAmountFocused)
+                                .validatedInput(isInvalid: showValidationErrors && isFirstnameMissing)
                         }
                         
                         fieldContainer(title: "Surname", isRequired: true) {
                             TextField("Your surname", text: $surname)
-                                .rockwellFont(14)
-                                .textContentType(.familyName)
-                                .textInputAutocapitalization(.words)
-                                .modifier(InputFieldModifier(
-                                    borderColor: fieldBorderColor(isInvalid: showValidationErrors && isSurnameMissing),
-                                    lineWidth: showValidationErrors && isSurnameMissing ? 1.5 : 1
-                                ))
+                                .focused($isAmountFocused)
+                                .validatedInput(isInvalid: showValidationErrors && isSurnameMissing)
+                        
                         }
                     }
                     
@@ -121,12 +113,9 @@ struct Profile: View {
                     HStack(spacing: 12) {
                         fieldContainer(title: "Course", isRequired: true) {
                             TextField("Your course", text: $course)
-                                .rockwellFont(14)
                                 .textInputAutocapitalization(.words)
-                                .modifier(InputFieldModifier(
-                                    borderColor: fieldBorderColor(isInvalid: showValidationErrors && isCourseMissing),
-                                    lineWidth: showValidationErrors && isCourseMissing ? 1.5 : 1
-                                ))
+                                .focused($isAmountFocused)
+                                .validatedInput(isInvalid: isCourseMissing && showValidationErrors)
                         }
                         
                         fieldContainer(title: "Year", isRequired: true) {
@@ -179,11 +168,11 @@ struct Profile: View {
                         }
                     }
                     
-                    // Interests (optional)
+                    // Interests
                     fieldContainer(title: "Interests", isRequired: true) {
                         TextField("Add your interests", text: $interests)
-                            .rockwellFont(14)
-                            .modifier(InputFieldModifier(borderColor: borderColor, lineWidth: 1))
+                            .focused($isAmountFocused)
+                            .validatedInput(isInvalid: showValidationErrors && isInterestsMissing)
                     }
                     
                     // Student status
@@ -273,6 +262,16 @@ struct Profile: View {
             
             CustomTabBar()
         }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    tapped.toggle()
+                    isAmountFocused = false
+                }
+                .fontWeight(.bold)
+            }
+        }
         .onAppear {
             loadExistingProfile()
         }
@@ -304,6 +303,8 @@ struct Profile: View {
         isInvalid ? brandRed : borderColor
     }
     
+    
+    // Custom text field with outline and UoB font
     @ViewBuilder
     private func fieldContainer<Content: View>(
         title: String,
@@ -400,6 +401,27 @@ private struct InputFieldModifier: ViewModifier {
             )
     }
 }
+
+struct ValidatedFieldModifier: ViewModifier {
+    let isInvalid: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .rockwellFont(14)
+            .modifier(InputFieldModifier(
+                borderColor: isInvalid ? .red : .gray.opacity(0.4),
+                lineWidth: isInvalid ? 1.5 : 1
+            ))
+    }
+}
+
+extension View {
+    func validatedInput(isInvalid: Bool) -> some View {
+        modifier(ValidatedFieldModifier(isInvalid: isInvalid))
+    }
+}
+
+
 
 private struct LanguagePickerSheet: View {
     @Binding var selectedLanguage: String
