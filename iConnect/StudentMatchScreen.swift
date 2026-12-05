@@ -15,18 +15,8 @@ struct StudentMatchScreen: View {
     @Binding var progress: AppData.Progress?
     
     @State private var tapped = false
-    @State private var activeComposer: ComposerSheet?
-    @State private var unavailableAlert: UnavailableAlert?
-    
-    private enum ComposerSheet: Identifiable {
-        case message, email
-        var id: Self { self }
-    }
-    
-    private struct UnavailableAlert {
-        let title: String
-        let message: String
-    }
+    @State private var showingEmailSheet = false
+    @State private var showingMailUnavailableAlert = false
     
     private let brandRed = Color(red: 0.65, green: 0.09, blue: 0.19)
     private let labelColor = Color(white: 0.42)
@@ -34,7 +24,6 @@ struct StudentMatchScreen: View {
     private let matchName = "John Doe"
     private let matchEmail = "johndoe@gmail.com"
     private let matchYear = "Year 2"
-    private let matchPhoneNumber = "+44 7700 900412"
     
     private var matchFirstName: String {
         matchName.split(separator: " ").first.map(String.init) ?? matchName
@@ -169,13 +158,18 @@ struct StudentMatchScreen: View {
                         }
                         
                         HStack(spacing: 16) {
-                            detailField(label: "PHONE") {
+                            detailField(label: "MESSAGING") {
                                 Button {
-                                    openMessageComposer()
+                                    tapped.toggle()
+                                    openInternalMessages()
                                 } label: {
-                                    Text(matchPhoneNumber)
-                                        .rockwellFont(15)
-                                        .foregroundStyle(brandRed)
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "bubble.left.and.bubble.right.fill")
+                                            .font(.system(size: 13))
+                                        Text("iConnect chat")
+                                            .rockwellFont(15)
+                                    }
+                                    .foregroundStyle(brandRed)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -207,10 +201,10 @@ struct StudentMatchScreen: View {
             
             Button {
                 tapped.toggle()
-                openMessageComposer()
+                openInternalMessages()
             } label: {
                 HStack {
-                    Text("Say hello by text")
+                    Text("Message \(matchFirstName)")
                         .rockwellFont(22)
                     Spacer()
                     Image(systemName: "arrow.right")
@@ -231,24 +225,13 @@ struct StudentMatchScreen: View {
         .onAppear {
             appData.addConnection(.studentConnect)
         }
-        .sheet(item: $activeComposer) { composer in
-            switch composer {
-            case .message:
-                SCMessageView(recipient: matchPhoneNumber, recipientFirstName: matchFirstName)
-            case .email:
-                SCEmailView(recipient: matchEmail, recipientFirstName: matchFirstName)
-            }
+        .sheet(isPresented: $showingEmailSheet) {
+            SCEmailView(recipient: matchEmail, recipientFirstName: matchFirstName)
         }
-        .alert(
-            unavailableAlert?.title ?? "",
-            isPresented: Binding(
-                get: { unavailableAlert != nil },
-                set: { if !$0 { unavailableAlert = nil } }
-            )
-        ) {
+        .alert("Mail Unavailable", isPresented: $showingMailUnavailableAlert) {
             Button("OK", role: .cancel) { }
         } message: {
-            Text(unavailableAlert?.message ?? "")
+            Text("Mail is not configured on this device. You can email \(matchName) at \(matchEmail).")
         }
     }
     
@@ -264,67 +247,17 @@ struct StudentMatchScreen: View {
         }
     }
     
-    private func openMessageComposer() {
-        if MFMessageComposeViewController.canSendText() {
-            activeComposer = .message
-        } else {
-            unavailableAlert = UnavailableAlert(
-                title: "Messages Unavailable",
-                message: "Text messaging is not available on this device. You can text \(matchName) at \(matchPhoneNumber)."
-            )
-        }
+    private func openInternalMessages() {
+        appData.messageReturnDestination = .matchScreen
+        connectionType = .studentConnect
+        progress = .messageView
     }
     
     private func openEmailComposer() {
         if MFMailComposeViewController.canSendMail() {
-            activeComposer = .email
+            showingEmailSheet = true
         } else {
-            unavailableAlert = UnavailableAlert(
-                title: "Mail Unavailable",
-                message: "Mail is not configured on this device. You can email \(matchName) at \(matchEmail)."
-            )
-        }
-    }
-}
-
-struct SCMessageView: UIViewControllerRepresentable {
-    @Environment(\.dismiss) private var dismiss
-    
-    var recipient: String = "+44 7700 900412"
-    var recipientFirstName: String = "John"
-    var messageBody: String? = nil
-    
-    func makeUIViewController(context: Context) -> MFMessageComposeViewController {
-        let composer = MFMessageComposeViewController()
-        composer.messageComposeDelegate = context.coordinator
-        
-        composer.recipients = [recipient]
-        composer.body = messageBody ?? "Hi \(recipientFirstName), we matched on iConnect! Would you like to meet at a café?"
-        
-        return composer
-    }
-    
-    func updateUIViewController(
-        _ uiViewController: MFMessageComposeViewController,
-        context: Context
-    ) { }
-    
-    func makeCoordinator() -> Coordinator {
-        Coordinator(dismiss: dismiss)
-    }
-    
-    final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate {
-        private let dismiss: DismissAction
-        
-        init(dismiss: DismissAction) {
-            self.dismiss = dismiss
-        }
-        
-        func messageComposeViewController(
-            _ controller: MFMessageComposeViewController,
-            didFinishWith result: MessageComposeResult
-        ) {
-            dismiss()
+            showingMailUnavailableAlert = true
         }
     }
 }

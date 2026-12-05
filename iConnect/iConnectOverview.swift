@@ -198,6 +198,8 @@ struct iConnectOverview: View {
                     .frame(height: 150)
                     .sensoryFeedback(.success, trigger: tapped)
                     
+                    messagesButton
+                    
                     if appData.canAddMoreConnections {
                         addConnectionButton
                     }
@@ -242,10 +244,10 @@ struct iConnectOverview: View {
             } else {
                 Button {
                     tapped.toggle()
-                    progress = .matchScreen
+                    openInternalMessages()
                 } label: {
                     HStack {
-                        Text("View match details")
+                        Text("Message John")
                             .rockwellFont(22)
                         Spacer()
                         Image(systemName: "arrow.right")
@@ -319,6 +321,69 @@ struct iConnectOverview: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(brandRed.opacity(0.06))
         )
+    }
+    
+    private var messagesTitle: String {
+        switch connectionType {
+        case .studentConnect, .penPal:
+            "Message John Doe"
+        case .homeLink:
+            "HomeLink family chat"
+        }
+    }
+    
+    private var messagesSubtitle: String {
+        if let latest = appData.latestMessage(for: connectionType) {
+            let prefix = latest.isFromCurrentUser ? "You: " : "\(latest.senderName): "
+            return prefix + latest.text
+        }
+        return "Chat privately in iConnect — no phone number shared"
+    }
+    
+    private var messagesButton: some View {
+        Button {
+            tapped.toggle()
+            openInternalMessages()
+        } label: {
+            HStack(spacing: 12) {
+                Circle()
+                    .fill(brandRed.opacity(0.10))
+                    .frame(width: 38, height: 38)
+                    .overlay {
+                        Image(systemName: "bubble.left.and.bubble.right.fill")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(brandRed)
+                    }
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(messagesTitle)
+                        .rockwellFont(15).bold()
+                        .foregroundStyle(.primary)
+                    Text(messagesSubtitle)
+                        .rockwellFont(12)
+                        .foregroundStyle(labelColor)
+                        .lineLimit(1)
+                }
+                
+                Spacer(minLength: 8)
+                
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(brandRed)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(brandRed.opacity(0.05))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(brandRed.opacity(0.22), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.success, trigger: tapped)
     }
     
     private var addConnectionButton: some View {
@@ -533,6 +598,11 @@ struct iConnectOverview: View {
     }
     
     // MARK: - Persistence Helpers
+    
+    private func openInternalMessages() {
+        appData.messageReturnDestination = .overview
+        progress = .messageView
+    }
     
     private func selectActiveConnection(_ type: AppData.ConnectionType) {
         guard type != connectionType else { return }

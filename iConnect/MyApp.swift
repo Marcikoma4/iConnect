@@ -20,6 +20,8 @@ import SwiftUI
                     ConnectionSelector(progress: $progress, connectionType: $connectionType)
                 case .searchScreen:
                     SearchScreen(progress: $progress, connectionType: $connectionType)
+                case .messageView:
+                    MessageView(progress: $progress, connectionType: $connectionType)
                 case .matchScreen:
                     switch connectionType {
                     case .studentConnect:

@@ -15,18 +15,8 @@ struct PenPalMatchScreen: View {
     @Binding var progress: AppData.Progress?
     
     @State private var tapped = false
-    @State private var activeComposer: ComposerSheet?
-    @State private var unavailableAlert: UnavailableAlert?
-    
-    private enum ComposerSheet: Identifiable {
-        case message, email
-        var id: Self { self }
-    }
-    
-    private struct UnavailableAlert {
-        let title: String
-        let message: String
-    }
+    @State private var showingEmailSheet = false
+    @State private var showingMailUnavailableAlert = false
     
     private let brandRed = Color(red: 0.65, green: 0.09, blue: 0.19)
     private let labelColor = Color(white: 0.42)
@@ -34,7 +24,6 @@ struct PenPalMatchScreen: View {
     private let matchName = "John Doe"
     private let matchEmail = "johndoe@gmail.com"
     private let matchYear = "Year 2"
-    private let matchPhoneNumber = "+44 7700 900412"
     
     private var matchFirstName: String {
         matchName.split(separator: " ").first.map(String.init) ?? matchName
@@ -170,13 +159,18 @@ struct PenPalMatchScreen: View {
                         }
                         
                         HStack(spacing: 16) {
-                            detailField(label: "PHONE") {
+                            detailField(label: "MESSAGING") {
                                 Button {
-                                    openMessageComposer()
+                                    tapped.toggle()
+                                    openInternalMessages()
                                 } label: {
-                                    Text(matchPhoneNumber)
-                                        .rockwellFont(15)
-                                        .foregroundStyle(brandRed)
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "bubble.left.and.bubble.right.fill")
+                                            .font(.system(size: 13))
+                                        Text("iConnect chat")
+                                            .rockwellFont(15)
+                                    }
+                                    .foregroundStyle(brandRed)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -208,10 +202,10 @@ struct PenPalMatchScreen: View {
             
             Button {
                 tapped.toggle()
-                openMessageComposer()
+                openInternalMessages()
             } label: {
                 HStack {
-                    Text("Say hello by text")
+                    Text("Message \(matchFirstName)")
                         .rockwellFont(22)
                     Spacer()
                     Image(systemName: "arrow.right")
@@ -232,32 +226,17 @@ struct PenPalMatchScreen: View {
         .onAppear {
             appData.addConnection(.penPal)
         }
-        .sheet(item: $activeComposer) { composer in
-            switch composer {
-            case .message:
-                SCMessageView(
-                    recipient: matchPhoneNumber,
-                    recipientFirstName: matchFirstName,
-                    messageBody: "Hi \(matchFirstName), we matched as pen pals on iConnect! Would you like to share your address so we can start exchanging letters?"
-                )
-            case .email:
-                SCEmailView(
-                    recipient: matchEmail,
-                    recipientFirstName: matchFirstName,
-                    subject: "Pen pal correspondence"
-                )
-            }
-        }
-        .alert(
-            unavailableAlert?.title ?? "",
-            isPresented: Binding(
-                get: { unavailableAlert != nil },
-                set: { if !$0 { unavailableAlert = nil } }
+        .sheet(isPresented: $showingEmailSheet) {
+            SCEmailView(
+                recipient: matchEmail,
+                recipientFirstName: matchFirstName,
+                subject: "Pen pal correspondence"
             )
-        ) {
+        }
+        .alert("Mail Unavailable", isPresented: $showingMailUnavailableAlert) {
             Button("OK", role: .cancel) { }
         } message: {
-            Text(unavailableAlert?.message ?? "")
+            Text("Mail is not configured on this device. You can email \(matchName) at \(matchEmail).")
         }
     }
     
@@ -273,25 +252,17 @@ struct PenPalMatchScreen: View {
         }
     }
     
-    private func openMessageComposer() {
-        if MFMessageComposeViewController.canSendText() {
-            activeComposer = .message
-        } else {
-            unavailableAlert = UnavailableAlert(
-                title: "Messages Unavailable",
-                message: "Text messaging is not available on this device. You can text \(matchName) at \(matchPhoneNumber)."
-            )
-        }
+    private func openInternalMessages() {
+        appData.messageReturnDestination = .matchScreen
+        connectionType = .penPal
+        progress = .messageView
     }
     
     private func openEmailComposer() {
         if MFMailComposeViewController.canSendMail() {
-            activeComposer = .email
+            showingEmailSheet = true
         } else {
-            unavailableAlert = UnavailableAlert(
-                title: "Mail Unavailable",
-                message: "Mail is not configured on this device. You can email \(matchName) at \(matchEmail)."
-            )
+            showingMailUnavailableAlert = true
         }
     }
 }

@@ -194,8 +194,16 @@ class AppData {
         var location: String?
     }
     
+    struct ChatMessage: Identifiable, Codable, Equatable {
+        var id: UUID = UUID()
+        let senderName: String
+        let text: String
+        let timestamp: Date
+        let isFromCurrentUser: Bool
+    }
+    
     enum Progress: Hashable {
-        case home, profile, connectionSelector, searchScreen, matchScreen, overview
+        case home, profile, connectionSelector, searchScreen, matchScreen, messageView, overview
     }
     
     var hasCreatedProfile: Bool = false {
@@ -238,6 +246,9 @@ class AppData {
     var meetupsByConnection: [ConnectionType: MeetupDetails] = [:] {
         didSet { save() }
     }
+    var messagesByConnection: [ConnectionType: [ChatMessage]] = [:] {
+        didSet { save() }
+    }
     var meetupDays: [String] = [] {
         didSet { save() }
     }
@@ -247,6 +258,7 @@ class AppData {
     var meetupLocation: String? {
         didSet { save() }
     }
+    var messageReturnDestination: Progress = .overview
     
     var availableConnectionTypes: [ConnectionType] {
         ConnectionType.allCases.filter { !activeConnections.contains($0) }
@@ -271,6 +283,7 @@ class AppData {
         isUpdating = true
         activeConnections.removeAll { $0 == type }
         meetupsByConnection.removeValue(forKey: type)
+        messagesByConnection.removeValue(forKey: type)
         if activeConnections.isEmpty {
             selectedConnectionType = nil
             hasConnected = false
@@ -290,6 +303,20 @@ class AppData {
     
     func setMeetupDetails(_ details: MeetupDetails, for type: ConnectionType) {
         meetupsByConnection[type] = details
+    }
+    
+    func messages(for type: ConnectionType) -> [ChatMessage] {
+        messagesByConnection[type] ?? []
+    }
+    
+    func appendMessage(_ message: ChatMessage, for type: ConnectionType) {
+        var thread = messagesByConnection[type] ?? []
+        thread.append(message)
+        messagesByConnection[type] = thread
+    }
+    
+    func latestMessage(for type: ConnectionType) -> ChatMessage? {
+        messagesByConnection[type]?.last
     }
     
     var currentMonth: Int {
@@ -314,6 +341,7 @@ class AppData {
         var selectedConnectionType: ConnectionType?
         var activeConnections: [ConnectionType]?
         var meetupsByConnection: [String: MeetupDetails]?
+        var messagesByConnection: [String: [ChatMessage]]?
         var meetupDays: [String]?
         var meetupTime: String?
         var meetupLocation: String?
@@ -383,6 +411,18 @@ class AppData {
             meetupsByConnection = [:]
         }
         
+        if let savedMessages = saved.messagesByConnection {
+            var decodedMessages: [ConnectionType: [ChatMessage]] = [:]
+            for (rawKey, thread) in savedMessages {
+                if let type = ConnectionType(rawValue: rawKey) {
+                    decodedMessages[type] = thread
+                }
+            }
+            messagesByConnection = decodedMessages
+        } else {
+            messagesByConnection = [:]
+        }
+        
         meetupDays = saved.meetupDays ?? []
         meetupTime = saved.meetupTime
         meetupLocation = saved.meetupLocation
@@ -392,6 +432,9 @@ class AppData {
         guard !isUpdating else { return }
         let encodedMeetups = Dictionary(
             uniqueKeysWithValues: meetupsByConnection.map { ($0.key.rawValue, $0.value) }
+        )
+        let encodedMessages = Dictionary(
+            uniqueKeysWithValues: messagesByConnection.map { ($0.key.rawValue, $0.value) }
         )
         let snapshot = PersistedData(
             hasCreatedProfile: hasCreatedProfile,
@@ -407,6 +450,7 @@ class AppData {
             selectedConnectionType: selectedConnectionType,
             activeConnections: activeConnections,
             meetupsByConnection: encodedMeetups,
+            messagesByConnection: encodedMessages,
             meetupDays: meetupDays,
             meetupTime: meetupTime,
             meetupLocation: meetupLocation
@@ -431,6 +475,7 @@ class AppData {
         selectedConnectionType = nil
         activeConnections = []
         meetupsByConnection = [:]
+        messagesByConnection = [:]
         meetupDays = []
         meetupTime = nil
         meetupLocation = nil

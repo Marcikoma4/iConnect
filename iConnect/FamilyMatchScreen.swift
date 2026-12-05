@@ -173,6 +173,49 @@ struct FamilyMatchScreen: View {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .fill(brandRed.opacity(0.05))
                     )
+                    
+                    Button {
+                        tapped.toggle()
+                        openFamilyChat()
+                    } label: {
+                        HStack(spacing: 12) {
+                            Circle()
+                                .fill(brandRed.opacity(0.10))
+                                .frame(width: 38, height: 38)
+                                .overlay {
+                                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundStyle(brandRed)
+                                }
+                            
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Open family chat")
+                                    .rockwellFont(15).bold()
+                                    .foregroundStyle(.primary)
+                                Text("Message your HomeLink family privately in iConnect")
+                                    .rockwellFont(12)
+                                    .foregroundStyle(labelColor)
+                            }
+                            
+                            Spacer(minLength: 8)
+                            
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(brandRed)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(brandRed.opacity(0.05))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(brandRed.opacity(0.22), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .sensoryFeedback(.success, trigger: tapped)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
@@ -224,6 +267,12 @@ struct FamilyMatchScreen: View {
             
             content()
         }
+    }
+    
+    private func openFamilyChat() {
+        appData.messageReturnDestination = .matchScreen
+        connectionType = .homeLink
+        progress = .messageView
     }
     
     private func openEmailComposer() {
